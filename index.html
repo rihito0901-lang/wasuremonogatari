@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ワスレモノガタリ</title>
+<meta name="description" content="忘れ物たちの島を旅する、ドット絵のコマンドRPG。仲間集め、転職、対戦と協力討伐も。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="ワスレモノガタリ">
+<meta property="og:description" content="忘れ物たちの島を旅する、ドット絵のコマンドRPG">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="game">
+  <section id="title">
+    <canvas id="tcv"></canvas>
+    <div id="title-ui"><h1><span>ワスレ</span><span>モノガタリ</span></h1><p>忘れ物たちが流れつく島の、名前をめぐる物語</p><nav id="title-menu"></nav></div>
+  </section>
+  <section id="field" hidden>
+    <div id="stage"><canvas id="cv"></canvas><p id="place"></p><p id="goal"></p></div>
+    <div id="pad">
+      <div id="dpad" role="group" aria-label="移動"><i class="u"></i><i class="l"></i><i class="r"></i><i class="d"></i><b></b></div>
+      <div id="btns"><button id="b-menu" type="button">メニュー</button><button id="b-act" type="button">はなす<small>しらべる</small></button></div>
+    </div>
+  </section>
+  <section id="battle" hidden>
+    <div id="bstage"><canvas id="bcv"></canvas><div id="log" aria-live="polite"></div><p id="clock"></p></div>
+    <div id="cards"></div>
+    <div id="cmd"></div>
+  </section>
+  <div id="black" hidden></div>
+  <div id="talk" hidden><strong id="talk-name"></strong><p id="talk-body"></p></div>
+  <div id="toasts" aria-live="polite"></div>
+</main>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
