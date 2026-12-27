@@ -138,7 +138,8 @@ export function person(look, d = 0, f = 0) {
     return paint(s, 16, { h: 20, pal: { h: '#eceaf6' } });
   });
 }
-export const heroLook = (job, JOBS) => ({ cloth: JOBS[job].c, hat: JOBS[job].hat, hair: 'u', skin: job === 'lost' ? 'l' : 's' });
+const HAIR = { suzu: 'm', gen: 'k', shino: 'a' };
+export const heroLook = (job, JOBS, c) => ({ cloth: JOBS[job].c, hat: JOBS[job].hat, hair: Object.hasOwn(HAIR, c || '') ? HAIR[c] : 'u', skin: job === 'lost' ? 'l' : c === 'gen' ? 'e' : 's', pants: c === 'suzu' ? 'f' : 'n' });
 
 export const OBJ_ART = {
   chest: 'r 2 6 12 9 t;r 2 6 12 3 u;!;r 7 8 2 3 y', chestO: 'r 2 8 12 7 t;!;r 3 6 10 3 k;?;r 2 2 12 4 u',

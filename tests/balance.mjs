@@ -1,20 +1,15 @@
-import {Battle,heroUnit,monUnit,foeUnit,rewards,NODE_COST,cleanParty} from '../js/battle.js';
-import {JOBS,needExp,needJexp} from '../js/data.js';
-const mk=(lv,eq,mons,job='sword',jl=Math.min(15,1+lv/2|0))=>{let sp=jl;const nodes=[0,2,1,4,3,6,5,7].filter(i=>(sp-=NODE_COST[i])>=0);return [heroUnit({name:'H',lv,job,jobs:{[job]:{lv:jl,nodes}},eq},0,0),...mons.map(m=>monUnit({sp:m,lv:Math.max(1,lv-1)},0,0))]};
-const run=(name,mkp,foes,opt)=>{let w=0,T=0,hp=0,n=300;for(let i=0;i<n;i++){const p=mkp();const b=new Battle([...p,...foes(i)],{kind:'wild',seed:i*77+1});let t=0;while(!b.over&&t++<80)b.step([]);if(b.over=='win'){w++;hp+=p.reduce((a,u)=>a+u.hp/u.max.hp,0)/p.length}T+=t}console.log(name.padEnd(26),'win',(w/n*100).toFixed(0)+'%','turns',(T/n).toFixed(1),'hp left',(hp/w*100).toFixed(0)+'%')};
-const f=(sps,lv,o)=>()=>sps.map(s=>foeUnit(s,lv,o));
-run('L1 vs 2x L1',()=>mk(1,{w:'twig'},['katappo']),f(['mimi','keshi'],1));
-run('L3 vs 3x L3',()=>mk(3,{w:'twig',a:'apron'},['katappo']),f(['mimi','keshi','denchi'],3));
-run('L6 cave',()=>mk(6,{w:'ruler',a:'raincoat'},['katappo','denchi']),f(['pino','nobi','mugon'],6));
-const boss=(n,p,sp,lvs)=>{for(const lv of lvs)for(const hm of [1])run(n+' boss blv'+lv,p,f([sp],lv,{acts:2}))};
-boss('L8',()=>mk(8,{w:'ruler',a:'raincoat',c:'button'},['katappo','ameagari','denchi']),'rusuban',[6,7,8]);
-run('L14 desert',()=>mk(14,{w:'brella',a:'hanten'},['katappo','ameagari','natsu']),f(['natsu','tokei','otsuri'],13));
-boss('L18',()=>mk(18,{w:'bat',a:'jersey',c:'button'},['nurucha','ameagari','natsu']),'bunko',[14,16,18]);
-run('L24 night',()=>mk(24,{w:'clockh',a:'futon'},['nurucha','yomisashi','natsu']),f(['reizo','ramen','kagefu'],23));
-boss('L30',()=>mk(30,{w:'clockh',a:'futon'},['nurucha','yomisashi','nuime'],'pala'),'shasho',[24,27,30]);
-boss('L34',()=>mk(34,{w:'punchr',a:'uniform'},['nurucha','kippuru','nuime'],'pala'),'nushi',[28,31,34]);
-boss('L50',()=>mk(50,{w:'namep',a:'star'},['wasurena','hakushi','nuime'],'hero'),'memo',[40,44]);
-for(const [n,h,sp,lv] of [[1,14,'sodai',11],[2,14,'sodai',11],[4,14,'sodai',11],[1,26,'tsumi',22],[2,26,'tsumi',22],[2,40,'oosouji',32],[4,40,'oosouji',32]])run(`raid${n}p L${h} ${sp}`,()=>[...Array(n)].flatMap(()=>mk(h,{w:'bat',a:'jersey'},n==1?['nurucha','natsu','katappo']:n==2?['nurucha','natsu']:['nurucha'],['sword','heal','mage','music'][Math.random()*4|0])),f([sp],lv,{acts:n>2?3:2,hpMul:.75+.35*n}));
-let wins=[0,0],TT=0;for(let i=0;i<200;i++){const a=mk(30,{w:'bat',a:'jersey'},['nurucha','natsu','katappo'],'sword'),c=mk(30,{w:'fpen',a:'jersey'},['reizo','ramen','kagefu'],'mage');c.forEach(u=>{u.side=1;u.owner=1});const b=new Battle([...a,...c],{kind:'pvp',seed:i});while(!b.over)b.step([]);wins[b.over=='win'?0:1]++;TT+=b.turn}console.log('pvp',wins,TT/200);
-let t=0;for(let l=1;l<30;l++){const e=(3+l*1.6)*2.4;t+=needExp(l)/e}console.log('battles to L30',t|0);
-console.log(JSON.stringify(cleanParty({hero:{name:'<b>xxxxxxxxx',lv:999,job:'__proto__',jobs:{hero:{lv:99,nodes:[0,1,2,3,4,5,6,7,8,'x']}},eq:{w:'constructor'}},mons:[{sp:'memo',lv:1},{sp:'mimi',lv:'a'}]})));
+// 強さの目安。全員おまかせ（道具なし）で何回勝てるかを見る
+import { Battle, heroUnit, monUnit, foeUnit, NODE_COST, teamUnits } from '../js/battle.js';
+import { BOSS_LV } from '../js/story.js';
+import { RAIDS } from '../js/data.js';
+const human = (job, lv, eq) => { const jl = Math.min(15, 1 + (lv / 2.2 | 0)); let sp = jl; const nodes = [0, 2, 1, 4, 3, 6, 5, 7].filter(i => (sp -= NODE_COST[i]) >= 0); return { name: job, lv, job, jobs: { [job]: { lv: jl, nodes } }, eq }; };
+const GEAR = [[1, {}, {}], [5, { w: 'ruler', a: 'apron' }, { a: 'apron' }], [11, { w: 'brella', a: 'raincoat' }, { w: 'wand', a: 'raincoat' }], [16, { w: 'bat', a: 'hanten' }, { w: 'fpen', a: 'hanten' }], [22, { w: 'clockh', a: 'jersey' }, { w: 'baton', a: 'jersey' }], [28, { w: 'punchr', a: 'futon' }, { w: 'moonp', a: 'futon' }]];
+const team = (n, lv, mon) => ({ hero: human('sword', lv, gear(lv, 1)), allies: ['heal', 'fist', 'mage'].slice(0, n - 1).map(j => human(j, lv, gear(lv, j === 'fist' ? 1 : 2))), mons: mon ? [{ sp: mon, lv }] : [] });
+const gear = (lv, k) => GEAR.filter(g => g[0] <= lv).at(-1)[k];
+const run = (name, mk, foes, opt, n = 150) => { let w = 0, T = 0, hp = 0; for (let i = 0; i < n; i++) { const p = mk(), b = new Battle([...p, ...foes()], { kind: 'wild', seed: i * 77 + 1, ...opt }); let t = 0; while (!b.over && t++ < 80) b.step([]); if (b.over === 'win') { w++; hp += p.reduce((a, u) => a + u.hp / u.max.hp, 0) / p.length; } T += t; } console.log(name.padEnd(24), '勝率', (w / n * 100).toFixed(0) + '%', 'ターン', (T / n).toFixed(1), 'のこりHP', (hp / (w || 1) * 100).toFixed(0) + '%'); };
+const f = (sps, lv, o) => () => sps.map(s => foeUnit(s, lv, o)), T = (n, lv, m) => () => teamUnits(team(n, lv, m), 0, 0);
+run('草原 2人Lv1 vs2', T(2, 1), f(['mimi', 'keshi'], 1)); run('草原 2人Lv4 vs3', T(2, 4), f(['mimi', 'katappo', 'denchi'], 4)); run('洞 3人Lv6 vs3', T(3, 6), f(['pino', 'nobi', 'mugon'], 5)); run('洞 3人Lv6 vs4', T(3, 6), f(['pino', 'nobi', 'mugon', 'nobi'], 5));
+run('砂丘 4人Lv11 vs4', T(4, 11), f(['natsu', 'tokei', 'otsuri', 'atode'], 11)); run('図書館 4人Lv15 vs4', T(4, 15), f(['shiorin', 'yomisashi', 'ink', 'goji'], 15)); run('森 4人Lv21 vs4', T(4, 21), f(['reizo', 'ramen', 'kagefu', 'neochi'], 21)); run('電車 4人Lv26 vs4', T(4, 26), f(['tsurika', 'kippuru', 'mado', 'amida'], 27));
+for (const [sp, n, ls] of [['rusuban', 3, [6, 8]], ['bunko', 4, [14, 16]], ['shasho', 4, [25, 28]], ['nushi', 4, [28, 31]], ['memo', 4, [40, 48]]]) for (const l of ls) for (const m of [null, 'nurucha']) run(`${sp} Lv${BOSS_LV[sp]} vs Lv${l}${m ? '+おとも' : ''}`, T(n, l, m), f([sp], BOSS_LV[sp], { acts: 2 }), { kind: 'boss' });
+for (const r of RAIDS) for (const n of [1, 2, 4]) run(`討伐 ${r.sp} ${n}人 Lv${r.lv + 3}`, () => Array.from({ length: n }, (_, i) => teamUnits(team(4, r.lv + 3), 0, i, n === 1 ? 5 : n === 2 ? 4 : 2)).flat(), f([r.sp], r.lv, { hpMul: .75 + .35 * n, acts: n > 2 ? 3 : 2 }), { kind: 'raid' });
+{ let w = 0, t = 0; for (let i = 0; i < 100; i++) { const b = new Battle([...teamUnits(team(4, 30), 0, 0, 4), ...teamUnits(team(4, 30), 1, 1, 4)], { kind: 'pvp', seed: i }); while (!b.over) b.step([]); w += b.over === 'win'; t += b.turn; } console.log('対戦 先手勝率', w + '%', 'ターン', t / 100); }

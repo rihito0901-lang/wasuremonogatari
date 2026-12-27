@@ -19,6 +19,8 @@
 | `js/multi.js` `js/net.js` | 対戦・協力討伐、PeerJSの通信 |
 | `js/menu.js` `js/state.js` `js/ui.js` `js/audio.js` `js/game.js` | メニュー、セーブと成長、部品、音、本体 |
 
+公開前: `python3 tools/version.py`（読みこむファイルに版番号をつける）
+
 確認: `node tests/maps.mjs`（行けない場所がないか）、`node tests/balance.mjs`（強さの目安）
 
 `vendor/peerjs.min.js` は [PeerJS](https://peerjs.com/) 1.5.4（MIT License）。

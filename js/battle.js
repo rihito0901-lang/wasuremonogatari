@@ -24,7 +24,7 @@ export function monStats(m) {
   return { st, skills: d.sk.filter(([l]) => l <= m.lv).map(([, s]) => s), traits: [d.tr] };
 }
 const unit = (o, s) => ({ ...o, st: s.st, max: { hp: s.st.hp, mp: s.st.mp }, hp: Math.min(o.hp ?? s.st.hp, s.st.hp), mp: Math.min(o.mp ?? s.st.mp, s.st.mp), skills: s.skills, tr: s.traits, buff: { atk: 0, def: 0, mag: 0, spd: 0 }, ail: {}, guard: 0 });
-export const heroUnit = (h, side, owner) => unit({ kind: 'hero', name: h.name, job: h.job, lv: h.lv, e: '-', side, owner, hp: h.hp, mp: h.mp }, heroStats(h));
+export const heroUnit = (h, side, owner) => unit({ kind: 'hero', c: h.c, name: h.name, job: h.job, lv: h.lv, e: '-', side, owner, hp: h.hp, mp: h.mp }, heroStats(h));
 export const monUnit = (m, side, owner) => unit({ kind: 'mon', sp: m.sp, shiny: !!m.shiny, name: m.nick || MONS[m.sp].n, lv: m.lv, e: MONS[m.sp].e, side, owner, hp: m.hp, mp: m.mp }, monStats(m));
 export function foeUnit(sp, lv, o = {}) {
   const boss = BOSSES.includes(sp), u = unit({ kind: 'foe', sp, name: MONS[sp].n, lv, e: MONS[sp].e, side: 1, owner: -1, boss, shiny: !!o.shiny }, monStats({ sp, lv, shiny: o.shiny }));
@@ -38,13 +38,17 @@ export function foeUnit(sp, lv, o = {}) {
 export function cleanParty(p, level) {
   const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || a));
   const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
-  const h = p?.hero || {}, jobs = {};
-  for (const j of Object.keys(JOBS)) { const q = h.jobs?.[j]; if (!q) continue; const lv = int(q.lv, 1, MAX_JLV); const nodes = [...new Set((Array.isArray(q.nodes) ? q.nodes : []).map(Number))].filter(i => Number.isInteger(i) && i >= 0 && i < 8); let sp = lv; jobs[j] = { lv, nodes: nodes.filter(i => (sp -= NODE_COST[i]) >= 0) }; }
-  const eq = {}; for (const s of ['w', 'a', 'c']) if (own(EQUIP, h.eq?.[s]) && EQUIP[h.eq[s]].s === s) eq[s] = h.eq[s];
-  const hero = { name: String(h.name || 'ナナシ').slice(0, 8), lv: level || int(h.lv, 1, MAX_LV), job: own(JOBS, h.job) ? h.job : 'sword', jobs, eq };
-  const mons = (Array.isArray(p?.mons) ? p.mons : []).slice(0, 3).filter(m => own(MONS, m?.sp) && !BOSSES.includes(m.sp)).map(m => ({ sp: m.sp, lv: level || int(m.lv, 1, MAX_LV), shiny: !!m.shiny, plus: int(m.plus, 0, 10), nick: m.nick ? String(m.nick).slice(0, 8) : undefined }));
-  return { hero, mons };
+  const human = h => {
+    h = h || {}; const jobs = {};
+    for (const j of Object.keys(JOBS)) { const q = h.jobs?.[j]; if (!q) continue; const lv = int(q.lv, 1, MAX_JLV); const nodes = [...new Set((Array.isArray(q.nodes) ? q.nodes : []).map(Number))].filter(i => Number.isInteger(i) && i >= 0 && i < 8); let sp = lv; jobs[j] = { lv, nodes: nodes.filter(i => (sp -= NODE_COST[i]) >= 0) }; }
+    const eq = {}; for (const s of ['w', 'a', 'c']) if (own(EQUIP, h.eq?.[s]) && EQUIP[h.eq[s]].s === s) eq[s] = h.eq[s];
+    return { c: ['suzu', 'gen', 'shino'].includes(h.c) ? h.c : undefined, name: String(h.name || 'ナナシ').slice(0, 8), lv: level || int(h.lv, 1, MAX_LV), job: own(JOBS, h.job) ? h.job : 'sword', jobs, eq };
+  };
+  const mons = (Array.isArray(p?.mons) ? p.mons : []).slice(0, 1).filter(m => own(MONS, m?.sp) && !BOSSES.includes(m.sp)).map(m => ({ sp: m.sp, lv: level || int(m.lv, 1, MAX_LV), shiny: !!m.shiny, plus: int(m.plus, 0, 10), nick: m.nick ? String(m.nick).slice(0, 8) : undefined }));
+  return { hero: human(p?.hero), allies: (Array.isArray(p?.allies) ? p.allies : []).slice(0, 3).map(human), mons };
 }
+// 主人公、仲間、おともの順にならべる
+export const teamUnits = (p, side, owner, max = 5) => [...[p.hero, ...p.allies].map(h => () => heroUnit(h, side, owner)), ...p.mons.map(m => () => monUnit(m, side, owner))].slice(0, max).map(f => f());
 export const NODE_COST = [1, 1, 1, 2, 2, 2, 2, 3];
 export const nodeOpen = (nodes, i) => !nodes.includes(i) && (i === 0 || (i === 1 || i === 2) && nodes.includes(0) || i > 2 && i < 7 && nodes.includes(i - 2) || i === 7 && (nodes.includes(5) || nodes.includes(6)));
 
@@ -71,9 +75,12 @@ export class Battle {
   tameRate(t, u, mul = 1) {
     if (t.sp === 'nushi' && this.opt.truename) return t.hp < t.max.hp * .35 ? 100 : 0;
     if (!this.opt.tame || t.boss || !MONS[t.sp].tame) return 0;
-    let r = MONS[t.sp].tame * (.35 + 1.0 * (1 - t.hp / t.max.hp));
-    if (t.ail.slp || t.ail.par) r *= 1.3; if (this.has(u, 'tame')) r *= 1.2;
-    return Math.min(95, Math.round(r * mul));
+    return 0;
+  }
+  // 戦いのあと、たおした相手が起き上がって仲間になりたがるか
+  riser(sure) {
+    const k = .4 * (this.lure || 1) * (this.u.some(u => u.side === 0 && this.has(u, 'tame')) ? 1.2 : 1);
+    return this.u.find(u => u.kind === 'foe' && u.hp <= 0 && !u.boss && MONS[u.sp].tame && (sure || this.ch(MONS[u.sp].tame * k)));
   }
   // ダメージ
   hit(u, t, s, ev, o = {}) {
@@ -201,6 +208,7 @@ export class Battle {
       if (k === 'mp') { t.mp = Math.min(t.max.mp, t.mp + v); ev.push({ t: 'mp', u: t.id, mp: t.mp }); }
       if (k === 'cure') { t.ail = {}; ev.push({ t: 'cure', u: t.id }); }
       if (k === 'rev') { if (t.hp <= 0) { t.hp = Math.ceil(t.max.hp * v); ev.push({ t: 'rev', u: t.id, hp: t.hp }); } }
+      if (k === 'tame') { this.lure = Math.max(this.lure || 1, v); ev.push({ t: 'msg', s: '名札が あわく 光っている。\n……だれかが こちらを 気にしている。' }); }
       if (k === 'st') { if (!(t.hp > 0)) t = this.pick(this.live(1 - u.side)); if (t) this.ail(t, v, w, ev); }
       return;
     }

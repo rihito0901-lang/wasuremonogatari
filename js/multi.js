@@ -1,6 +1,6 @@
 // 対戦と協力討伐
 import { MONS, RAIDS, JOBS, itemName } from './data.js';
-import { Battle, heroUnit, monUnit, foeUnit, cleanParty } from './battle.js';
+import { Battle, teamUnits, foeUnit, cleanParty } from './battle.js';
 import { BattleView } from './battleview.js';
 import { Net } from './net.js';
 import { G, give, gain, save } from './state.js';
@@ -8,12 +8,12 @@ import { $, el, btn, say, choose, prompt, page, toast, spriteEl, wait } from './
 import { monSprite, person, heroLook } from './art.js';
 import { bgm, sfx } from './audio.js';
 const PVPLV = 30, LIMIT = 60;
-const GUEST = { hero: { name: 'おためし', lv: 14, job: 'sword', jobs: { sword: { lv: 8, nodes: [0, 1, 2, 4, 3] }, heal: { lv: 4, nodes: [0, 1] } }, eq: { w: 'bat', a: 'jersey' } }, mons: [{ sp: 'nurucha', lv: 14 }, { sp: 'natsu', lv: 14 }, { sp: 'katappo', lv: 14 }] };
-const myParty = () => G.s ? { hero: { name: G.s.hero.name, lv: G.s.hero.lv, job: G.s.hero.job, jobs: Object.fromEntries(Object.entries(G.s.hero.jobs).map(([k, v]) => [k, { lv: v.lv, nodes: v.nodes }])), eq: G.s.hero.eq }, mons: G.s.mons.map(m => ({ sp: m.sp, lv: m.lv, shiny: m.shiny, plus: m.plus, nick: m.nick })) } : GUEST;
+const GUEST = { hero: { name: 'おためし', lv: 14, job: 'sword', jobs: { sword: { lv: 8, nodes: [0, 1, 2, 4, 3] }, heal: { lv: 4, nodes: [0, 1] } }, eq: { w: 'bat', a: 'jersey' } }, allies: [{ c: 'suzu', name: 'スズ', lv: 14, job: 'heal', jobs: { heal: { lv: 7, nodes: [0, 1, 2, 4] } }, eq: { a: 'hanten' } }, { c: 'gen', name: 'ゲン', lv: 14, job: 'fist', jobs: { fist: { lv: 7, nodes: [0, 1, 2, 4] } }, eq: { w: 'brella', a: 'hanten' } }, { c: 'shino', name: 'シノ', lv: 14, job: 'mage', jobs: { mage: { lv: 7, nodes: [0, 1, 2, 3] } }, eq: { w: 'wand', a: 'hanten' } }], mons: [{ sp: 'nurucha', lv: 14 }] };
+const human = h => ({ c: h.c, name: h.name, lv: h.lv, job: h.job, jobs: Object.fromEntries(Object.entries(h.jobs).map(([k, v]) => [k, { lv: v.lv, nodes: v.nodes }])), eq: h.eq });
+const myParty = () => G.s ? { hero: human(G.s.hero), allies: G.s.allies.map(human), mons: G.s.mons.map(m => ({ sp: m.sp, lv: m.lv, shiny: m.shiny, plus: m.plus, nick: m.nick })) } : GUEST;
 
 function raidUnits(parties, r) {
-  const n = parties.length, k = n === 1 ? 3 : n === 2 ? 2 : 1, us = [];
-  parties.forEach((p, i) => { us.push(heroUnit(p.hero, 0, i)); p.mons.slice(0, k).forEach(m => us.push(monUnit(m, 0, i))); });
+  const n = parties.length, k = n === 1 ? 5 : n === 2 ? 4 : 2, us = parties.flatMap((p, i) => teamUnits(p, 0, i, k));
   us.push(foeUnit(r.sp, r.lv, { hpMul: .75 + .35 * n, acts: n > 2 ? 3 : 2 })); return us;
 }
 const themeOf = sp => ({ sodai: 'desert', tsumi: 'library', oosouji: 'blank' })[sp] || 'meadow';
@@ -97,7 +97,7 @@ async function hostRoom(mode) {
     if (raid) b.append(btn('相手を かえる', async () => { const r = await pickRaid(); if (r) { raid = r; sync(); } })); else b.append(btn(level ? `レベル: 全員Lv${PVPLV}に そろえる` : 'レベル: そのまま', () => { level = !level; sync(); }));
     const go = btn(raid ? (seats.length > 1 ? 'みんなで 出発！' : 'ひとりで 出発') : '勝負 開始！', async () => {
       if (busy) return; busy = true; if (G.s) seats[0].p = cleanParty(myParty()); let us; const opt = { kind: raid ? 'raid' : 'pvp' };
-      const now = seats.slice(); if (raid) us = raidUnits(now.map(s => s.p), raid); else us = now.flatMap((s, i) => { const q = cleanParty(s.p, level ? PVPLV : 0); return [heroUnit(q.hero, i, i), ...q.mons.map(m => monUnit(m, i, i))]; });
+      const now = seats.slice(); if (raid) us = raidUnits(now.map(s => s.p), raid); else us = now.flatMap((s, i) => { const q = cleanParty(s.p, level ? PVPLV : 0); return teamUnits(q, i, i, 4); });
       const r = await hostBattle(net, now, us, opt, raid?.sp); for (let i = seats.length - 1; i > 0; i--) if (!net.conns.has(seats[i].key)) seats.splice(i, 1); await finish(r, raid?.sp); busy = false; sync();
     }, 'main'); go.disabled = !raid && seats.length < 2; b.append(go);
   });
