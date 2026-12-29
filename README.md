@@ -3,6 +3,7 @@
 忘れ物たちが流れつく島を旅する、ドット絵のコマンドRPG。ブラウザだけで遊べます。
 
 - 遊ぶ: https://rihito0901-lang.github.io/wasuremonogatari/
+- 別バージョン「星くずの旅団」（鳥やスライムなどの魔物と、王道の物語）: https://rihito0901-lang.github.io/wasuremonogatari/hoshikuzu/ （`hoshikuzu/` フォルダ。セーブは別々）
 - 対戦（1対1）と協力討伐（最大4人）: ゲーム内メニューの「つうしん」
 
 ## つくり

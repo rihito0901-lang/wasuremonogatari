@@ -1,0 +1,15 @@
+// 強さの目安。全員おまかせ（道具なし）で何回勝てるかを見る
+import { Battle, heroUnit, monUnit, foeUnit, NODE_COST, teamUnits } from '../js/battle.js';
+import { BOSS_LV } from '../js/story.js';
+import { RAIDS } from '../js/data.js';
+const human = (job, lv, eq) => { const jl = Math.min(15, 1 + (lv / 2.2 | 0)); let sp = jl; const nodes = [0, 2, 1, 4, 3, 6, 5, 7].filter(i => (sp -= NODE_COST[i]) >= 0); return { name: job, lv, job, jobs: { [job]: { lv: jl, nodes } }, eq }; };
+const GEAR = [[1, {}, {}], [5, { w: 'ruler', a: 'apron' }, { a: 'apron' }], [11, { w: 'brella', a: 'raincoat' }, { w: 'wand', a: 'raincoat' }], [16, { w: 'bat', a: 'hanten' }, { w: 'fpen', a: 'hanten' }], [22, { w: 'clockh', a: 'jersey' }, { w: 'baton', a: 'jersey' }], [28, { w: 'punchr', a: 'futon' }, { w: 'moonp', a: 'futon' }]];
+const team = (n, lv, mon) => ({ hero: human('sword', lv, gear(lv, 1)), allies: ['heal', 'fist', 'mage'].slice(0, n - 1).map(j => human(j, lv, gear(lv, j === 'fist' ? 1 : 2))), mons: mon ? [{ sp: mon, lv }] : [] });
+const gear = (lv, k) => GEAR.filter(g => g[0] <= lv).at(-1)[k];
+const run = (name, mk, foes, opt, n = 150) => { let w = 0, T = 0, hp = 0; for (let i = 0; i < n; i++) { const p = mk(), b = new Battle([...p, ...foes()], { kind: 'wild', seed: i * 77 + 1, ...opt }); let t = 0; while (!b.over && t++ < 80) b.step([]); if (b.over === 'win') { w++; hp += p.reduce((a, u) => a + u.hp / u.max.hp, 0) / p.length; } T += t; } console.log(name.padEnd(24), '勝率', (w / n * 100).toFixed(0) + '%', 'ターン', (T / n).toFixed(1), 'のこりHP', (hp / (w || 1) * 100).toFixed(0) + '%'); };
+const f = (sps, lv, o) => () => sps.map(s => foeUnit(s, lv, o)), T = (n, lv, m) => () => teamUnits(team(n, lv, m), 0, 0);
+run('草原 2人Lv1 vs2', T(2, 1), f(['poyon', 'piyo'], 1)); run('草原 2人Lv4 vs3', T(2, 4), f(['kinoko', 'tsuno', 'buzz'], 4)); run('洞 3人Lv6 vs3', T(3, 6), f(['koumori', 'kumo', 'goro'], 5)); run('洞 3人Lv6 vs4', T(3, 6), f(['koumori', 'kumo', 'goro', 'kumo'], 5));
+run('砂漠 4人Lv11 vs4', T(4, 11), f(['sasori', 'toge', 'condor', 'hebi'], 11)); run('塔 4人Lv15 vs4', T(4, 15), f(['goosto', 'mimikku', 'gargo', 'hitodama'], 15)); run('森 4人Lv21 vs4', T(4, 21), f(['ookami', 'fukuro', 'treant', 'kuma'], 21)); run('魔王城 4人Lv26 vs4', T(4, 26), f(['gaikotsu', 'yoroi', 'kodora', 'akuma'], 27));
+for (const [sp, n, ls] of [['gamadanna', 3, [6, 8]], ['goldom', 4, [14, 16]], ['valdo', 4, [25, 28]], ['maou', 4, [28, 31]], ['kujira', 4, [40, 48]]]) for (const l of ls) for (const m of [null, 'poyon']) run(`${sp} Lv${BOSS_LV[sp]} vs Lv${l}${m ? '+おとも' : ''}`, T(n, l, m), f([sp], BOSS_LV[sp], { acts: 2 }), { kind: 'boss' });
+for (const r of RAIDS) for (const n of [1, 2, 4]) run(`討伐 ${r.sp} ${n}人 Lv${r.lv + 3}`, () => Array.from({ length: n }, (_, i) => teamUnits(team(4, r.lv + 3), 0, i, n === 1 ? 5 : n === 2 ? 4 : 2)).flat(), f([r.sp], r.lv, { hpMul: .75 + .35 * n, acts: n > 2 ? 3 : 2 }), { kind: 'raid' });
+{ let w = 0, t = 0; for (let i = 0; i < 100; i++) { const b = new Battle([...teamUnits(team(4, 30), 0, 0, 4), ...teamUnits(team(4, 30), 1, 1, 4)], { kind: 'pvp', seed: i }); while (!b.over) b.step([]); w += b.over === 'win'; t += b.turn; } console.log('対戦 先手勝率', w + '%', 'ターン', t / 100); }
